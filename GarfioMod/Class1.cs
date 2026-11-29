@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -42,7 +42,7 @@ namespace GarfioMod
     // que flote: vuela, se clava y lo trae tirando de la cuerda.
     // R otra vez suelta la cuerda y vuelve a tu mano.
     // ============================================================
-    [BepInPlugin(ID, "VDM Throwing Hooks", "1.0.0")]
+    [BepInPlugin(ID, "VDM Throwing Hooks", "1.0.1")]
     public class Plugin : BaseUnityPlugin
     {
         // Identificador único del mod (no puede coincidir con el de nadie más)
@@ -137,6 +137,7 @@ namespace GarfioMod
             StartCoroutine(RegistrarColgado());
             Logger.LogInfo("VDM Throwing Hooks cargado");
         }
+
 
 
         private void Configurar(Arma a, string pre, string cosa, float dist, float alto, float lado, Vector3 giro, string escena, string raiz, float x, float y, float z, Vector3 tienda, int precio, Vector3 colg, Vector3 colgGiro)
@@ -447,6 +448,7 @@ namespace GarfioMod
             }
 
             if (fase != Fase.Nada) ActualizarVuelo();
+            RevisarHuecos();
         }
 
         private void Localizar()
@@ -765,47 +767,52 @@ namespace GarfioMod
             }
         }
 
-        // Mete el hacha en un hueco libre del inventario, con la misma orden que usa el juego al cargar
-        // la partida (SaveablePrefab.PutInInventory). Los huecos son los botones GPButtonInventorySlot.
+        // Mete el hacha en un hueco libre del inventario, con la misma orden del juego que cuando guardas algo a mano
+        // (GPButtonInventorySlot.InsertItem), en el momento y sin esperas: asi no puede quedar apuntada en un hueco
+        // si mientras tanto la coges tu u otro mod la guarda en otro hueco.
         private bool AlInventario(GarfioItem h)
         {
-            SaveablePrefab guardable = h.GetComponent<SaveablePrefab>();
-            if (guardable == null) return false;
-            MethodInfo poner = typeof(SaveablePrefab).GetMethod("PutInInventory", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            if (poner == null) return false;
-
-            Component[] huecos = FindObjectsOfType<GPButtonInventorySlot>();
-            foreach (Component hueco in huecos)
+            if (h == null || h.held != null || h.itemRigidbodyC == null) return false;
+            if (h.itemRigidbodyC.GetCurrentInventorySlot() != null) return true;   // ya esta guardada
+            GPButtonInventorySlot[] huecos = GPButtonInventorySlot.inventorySlots;
+            if (huecos == null) return false;
+            foreach (GPButtonInventorySlot hueco in huecos) if (hueco != null && hueco.currentItem == h) return true;
+            foreach (GPButtonInventorySlot hueco in huecos)
             {
-                System.Type t = hueco.GetType();
-                int numero = -1;
-                bool ocupado = false, hayCampoObjeto = false;
-                foreach (FieldInfo fi in t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
-                {
-                    if (fi.FieldType == typeof(int) && (fi.Name == "slotIndex" || fi.Name == "slotNumber" || fi.Name == "slot" || fi.Name == "index"))
-                        numero = (int)fi.GetValue(hueco);
-                    if (typeof(PickupableItem).IsAssignableFrom(fi.FieldType) || typeof(ShipItem).IsAssignableFrom(fi.FieldType) || fi.FieldType == typeof(GameObject))
-                    {
-                        if (fi.Name.ToLower().Contains("item") || fi.Name.ToLower().Contains("current"))
-                        {
-                            hayCampoObjeto = true;
-                            object v = fi.GetValue(hueco);
-                            if (v != null && !v.Equals(null)) ocupado = true;
-                        }
-                    }
-                }
-                if (numero < 0 || !hayCampoObjeto || ocupado) continue;
+                if (hueco == null || hueco.currentItem != null) continue;
                 try
                 {
-                    object r = poner.Invoke(guardable, new object[] { numero });
-                    if (r is IEnumerator) StartCoroutine((IEnumerator)r);
-                    Logger.LogDebug("HACHA: guardada en el hueco " + numero + " del inventario");
+                    hueco.InsertItem(h);
+                    Logger.LogDebug("Hook: stored in inventory slot " + hueco.slotIndex);
                     return true;
                 }
-                catch (System.Exception e) { Logger.LogWarning("HACHA: no he podido guardarla: " + (e.InnerException ?? e).Message); return false; }
+                catch (System.Exception e) { Logger.LogWarning("Hook: could not store it in the inventory: " + e.Message); return false; }
             }
-            Logger.LogDebug("HACHA: no hay hueco libre en el inventario (o no se como mirarlo)");
+            Logger.LogDebug("Hook: no free inventory slot");
             return false;
+        }
+
+        // Seguridad: si un hueco del inventario dice tener uno de nuestros objetos pero el objeto ya no esta en el
+        // (lo llevas en la mano o esta en el suelo), el hueco se queda "fantasma": lo vaciamos.
+        private float proximaRevision;
+        private void RevisarHuecos()
+        {
+            if (Time.time < proximaRevision) return;
+            proximaRevision = Time.time + 1f;
+            GPButtonInventorySlot[] huecos = GPButtonInventorySlot.inventorySlots;
+            if (huecos == null) return;
+            foreach (GPButtonInventorySlot hueco in huecos)
+            {
+                if (hueco == null) continue;
+                GarfioItem g = hueco.currentItem as GarfioItem;
+                if (g == null) continue;
+                bool dentro = g.held == null && g.itemRigidbodyC != null && g.itemRigidbodyC.GetCurrentInventorySlot() == hueco.transform;
+                if (!dentro)
+                {
+                    hueco.currentItem = null;
+                    Logger.LogWarning("Hook: inventory slot " + hueco.slotIndex + " still pointed to the " + g.name + " (which is not in it): slot freed");
+                }
+            }
         }
 
         // El hacha aparece en el suelo, a tus pies (así no cae por la borda)
