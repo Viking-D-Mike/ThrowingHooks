@@ -42,7 +42,7 @@ namespace GarfioMod
     // que flote: vuela, se clava y lo trae tirando de la cuerda.
     // R otra vez suelta la cuerda y vuelve a tu mano.
     // ============================================================
-    [BepInPlugin(ID, "VDM Throwing Hooks", "1.0.1")]
+    [BepInPlugin(ID, "VDM Throwing Hooks", "1.0.2")]
     public class Plugin : BaseUnityPlugin
     {
         // Identificador único del mod (no puede coincidir con el de nadie más)
@@ -60,6 +60,7 @@ namespace GarfioMod
         public static ConfigEntry<float> Brillo;
         public static ConfigEntry<bool> SinReflejos;
         public static ConfigEntry<float> ProbPesca;
+        public static ConfigEntry<bool> AyudaApuntar, PuntoMira;
         private static readonly Dictionary<Material, Color> coloresOriginales = new Dictionary<Material, Color>();
 
         // Cuerda y vuelo
@@ -92,6 +93,7 @@ namespace GarfioMod
         private void Awake()
         {
             Instancia = this;
+            useGUILayout = false;   // el punto de mira no usa GUILayout: asi OnGUI no crea basura cada fotograma
             Log = Logger;
 
             Hacha = new Arma { Clave = "Hacha", Nombre = "grappling axe", Prefab = "hacha", PrefabVuelo = "hacha_vuelo",
@@ -114,14 +116,18 @@ namespace GarfioMod
                 -66.2f, 4.45f, -547.221f, new Vector3(-25f, 0f, 0f), 250, new Vector3(0f, -0.17f, -0.12f), Vector3.zero);
             Configurar(Arpon, "Harpoon ", "harpoon", 0.7f, 0.1f, 0.25f, Vector3.zero, "island 15 M (Fort)", "island 15 M (Fort) scenery", -125.202f, 3.025f, 32.083f, new Vector3(99f, 0f, 36f), 450, new Vector3(0f, -0.2f, -0.1f), new Vector3(-90f, 0f, 0f));
 
-            Brillo = Config.Bind("Colors", "Brightness", 1f, new ConfigDescription("Multiplies the colors (1 = as in Blender)", new AcceptableValueRange<float>(0.5f, 3f)));
-            SinReflejos = Config.Bind("Colors", "NoShine", true, "Removes the grey shine of the sky");
+            Brillo = Fijo("Colors", "Brightness", 1f, "Multiplies the colors (1 = as in Blender)");
+            SinReflejos = Fijo("Colors", "NoShine", true, "Removes the grey shine of the sky");
             Brillo.SettingChanged += (a, b) => AplicarColores();
             SinReflejos.SettingChanged += (a, b) => AplicarColores();
-            ProbPesca = Config.Bind("Harpoon Fishing", "Chance", 3f, new ConfigDescription("Chance (%) of spearing a fish when the harpoon falls into the sea", new AcceptableValueRange<float>(0f, 100f)));
+            PuntoMira = Config.Bind("Aiming", "Crosshair", false, "Shows a small crosshair while holding a throwing item: white, or green when a throw would hook something");
+            AyudaApuntar = Config.Bind("Aiming", "Aim assist", false, "If you miss by a little, the throw still hooks a loose item close to the centre of your view (the crosshair turns green when it will)");
+            ProbPesca = Fijo("Harpoon Fishing", "Chance", 3f, "Chance (%) of spearing a fish when the harpoon falls into the sea");
             #if DEBUG
             teclaLocalizar = Config.Bind("Testing", "LocateKey", KeyCode.F10, "Writes in the log what you are looking at (to place shops)");
 #endif
+
+            Config.Save();   // deja en el archivo de opciones solo las que se ven en F1
 
             CargarPaquete();
             Harmony.CreateAndPatchAll(typeof(ParcheDirectorio), ID);
@@ -140,31 +146,43 @@ namespace GarfioMod
 
 
 
+        // Ajustes de desarrollo (mano, tienda, gancho, colores, pesca): en Debug salen en F1 para colocarlo todo;
+        // en Release valen siempre lo del codigo y no salen en F1 ni en el archivo de opciones.
+        private ConfigEntry<T> Fijo<T>(string apartado, string clave, T valor, string texto)
+        {
+            ConfigEntry<T> e = Config.Bind(apartado, clave, valor, texto);
+#if !DEBUG
+            e.Value = valor;              // lo que hubiera guardado de antes no cuenta
+            Config.Remove(e.Definition);  // fuera de F1 y del archivo (el valor sigue funcionando)
+#endif
+            return e;
+        }
+
         private void Configurar(Arma a, string pre, string cosa, float dist, float alto, float lado, Vector3 giro, string escena, string raiz, float x, float y, float z, Vector3 tienda, int precio, Vector3 colg, Vector3 colgGiro)
         {
-            a.ManoDistancia = Config.Bind(pre + "Hand", "Distance", dist, "Distance from the camera when held");
-            a.ManoAltura = Config.Bind(pre + "Hand", "Height", alto, "Height when held");
-            a.ManoLado = Config.Bind(pre + "Hand", "Side", lado, "Moves it to the right (+) or left (-) when held");
-            a.GiroX = Config.Bind(pre + "Hand", "RotX", giro.x, "Rotation X when held");
-            a.GiroY = Config.Bind(pre + "Hand", "RotY", giro.y, "Rotation Y when held");
-            a.GiroZ = Config.Bind(pre + "Hand", "RotZ", giro.z, "Rotation Z when held");
-            a.TiendaEscena = Config.Bind(pre + "Shop", "Scene", escena, "Island scene of the " + cosa + " shop");
-            a.TiendaRaiz = Config.Bind(pre + "Shop", "Root", raiz, "Island root object");
-            a.TiendaX = Config.Bind(pre + "Shop", "PosX", x, "Shop position X");
-            a.TiendaY = Config.Bind(pre + "Shop", "PosY", y, "Shop position Y");
-            a.TiendaZ = Config.Bind(pre + "Shop", "PosZ", z, "Shop position Z");
-            a.TiendaGiro = Config.Bind(pre + "Shop", "Rotation", tienda.x, "Shop rotation");
-            a.TiendaInclinacion = Config.Bind(pre + "Shop", "Tilt", tienda.y, "Shop tilt (90 = lying)");
-            a.TiendaVuelta = Config.Bind(pre + "Shop", "Roll", tienda.z, "Shop roll (turns it over its own length)");
-            a.Precio = Config.Bind(pre + "Shop", "Price", precio, "Price");
+            a.ManoDistancia = Fijo(pre + "Hand", "Distance", dist, "Distance from the camera when held");
+            a.ManoAltura = Fijo(pre + "Hand", "Height", alto, "Height when held");
+            a.ManoLado = Fijo(pre + "Hand", "Side", lado, "Moves it to the right (+) or left (-) when held");
+            a.GiroX = Fijo(pre + "Hand", "RotX", giro.x, "Rotation X when held");
+            a.GiroY = Fijo(pre + "Hand", "RotY", giro.y, "Rotation Y when held");
+            a.GiroZ = Fijo(pre + "Hand", "RotZ", giro.z, "Rotation Z when held");
+            a.TiendaEscena = Fijo(pre + "Shop", "Scene", escena, "Island scene of the " + cosa + " shop");
+            a.TiendaRaiz = Fijo(pre + "Shop", "Root", raiz, "Island root object");
+            a.TiendaX = Fijo(pre + "Shop", "PosX", x, "Shop position X");
+            a.TiendaY = Fijo(pre + "Shop", "PosY", y, "Shop position Y");
+            a.TiendaZ = Fijo(pre + "Shop", "PosZ", z, "Shop position Z");
+            a.TiendaGiro = Fijo(pre + "Shop", "Rotation", tienda.x, "Shop rotation");
+            a.TiendaInclinacion = Fijo(pre + "Shop", "Tilt", tienda.y, "Shop tilt (90 = lying)");
+            a.TiendaVuelta = Fijo(pre + "Shop", "Roll", tienda.z, "Shop roll (turns it over its own length)");
+            a.Precio = Fijo(pre + "Shop", "Price", precio, "Price");
             a.TiendaEscena.SettingChanged += (o, e) => CambiarTienda(a);
             a.TiendaRaiz.SettingChanged += (o, e) => CambiarTienda(a);
-            a.ColgX = Config.Bind(pre + "Hook", "PosX", colg.x, "Offset X when hanging on a hook (HooksHangMore)");
-            a.ColgY = Config.Bind(pre + "Hook", "PosY", colg.y, "Offset Y when hanging on a hook");
-            a.ColgZ = Config.Bind(pre + "Hook", "PosZ", colg.z, "Offset Z when hanging on a hook");
-            a.ColgRotX = Config.Bind(pre + "Hook", "RotX", colgGiro.x, "Rotation X when hanging on a hook");
-            a.ColgRotY = Config.Bind(pre + "Hook", "RotY", colgGiro.y, "Rotation Y when hanging on a hook");
-            a.ColgRotZ = Config.Bind(pre + "Hook", "RotZ", colgGiro.z, "Rotation Z when hanging on a hook");
+            a.ColgX = Fijo(pre + "Hook", "PosX", colg.x, "Offset X when hanging on a hook (HooksHangMore)");
+            a.ColgY = Fijo(pre + "Hook", "PosY", colg.y, "Offset Y when hanging on a hook");
+            a.ColgZ = Fijo(pre + "Hook", "PosZ", colg.z, "Offset Z when hanging on a hook");
+            a.ColgRotX = Fijo(pre + "Hook", "RotX", colgGiro.x, "Rotation X when hanging on a hook");
+            a.ColgRotY = Fijo(pre + "Hook", "RotY", colgGiro.y, "Rotation Y when hanging on a hook");
+            a.ColgRotZ = Fijo(pre + "Hook", "RotZ", colgGiro.z, "Rotation Z when hanging on a hook");
         }
 
         // ---------------- Carga del paquete y registro ----------------
@@ -195,6 +213,8 @@ namespace GarfioMod
                 item.category = TransactionCategory.toolsAndSupplies;
                 item.inventoryScale = 1f;
                 item.floaterHeight = 1.6f;
+                // El juego hace flotar un objeto si buoyancy / masa >= 1. Todos flotan, para no perderlos en el mar.
+                item.buoyancy = a.Masa * 1.6f;
                 item.allowPlacingItems = true;
                 SaveablePrefab guardable = obj.AddComponent<SaveablePrefab>();
                 guardable.prefabIndex = a.Indice;
@@ -449,6 +469,131 @@ namespace GarfioMod
 
             if (fase != Fase.Nada) ActualizarVuelo();
             RevisarHuecos();
+            RevisarPuntoMira();
+        }
+
+        // ---------------- Punto de mira ----------------
+        // Con un objeto de lanzar en la mano sale una cruz pequeña en el centro: blanca normalmente,
+        // verde si al lanzar ahora engancharías algo. Se comprueba 10 veces por segundo (no en cada fotograma)
+        // y sin crear basura: el buffer de golpes se reutiliza.
+        public static GarfioItem EnMano;
+        public static float VistoEnMano = -10f;
+        private static readonly RaycastHit[] golpesMira = new RaycastHit[32];
+        private float proximaMira;
+        private bool miraVerde;
+        private static readonly Color colorBlanco = new Color(1f, 1f, 1f, 0.85f), colorVerde = new Color(0.35f, 1f, 0.35f, 0.95f), colorSombra = new Color(0f, 0f, 0f, 0.5f);
+
+        private bool ConMira() { return (PuntoMira == null || PuntoMira.Value) && EnMano != null && EnMano.held != null && Time.time - VistoEnMano < 0.25f && fase == Fase.Nada; }
+
+        private void RevisarPuntoMira()
+        {
+            if (!ConMira()) { miraVerde = false; return; }
+            if (Time.time < proximaMira) return;
+            proximaMira = Time.time + 0.1f;
+            miraVerde = false;
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            Transform c = cam.transform;
+            int n = Physics.RaycastNonAlloc(c.position, c.forward, golpesMira, Alcance, ~0, QueryTriggerInteraction.Ignore);
+            // el golpe mas cercano que cuenta (igual que al lanzar)
+            float mejor = float.MaxValue; int cual = -1;
+            for (int i = 0; i < n; i++)
+            {
+                RaycastHit g = golpesMira[i];
+                if (g.distance < 1.2f || g.distance >= mejor) continue;
+                if (g.collider.transform.IsChildOf(EnMano.transform)) continue;
+                if (EnMano.itemRigidbodyC != null && g.collider.transform.IsChildOf(EnMano.itemRigidbodyC.transform)) continue;
+                mejor = g.distance; cual = i;
+            }
+            // (si no toca nada, aun puede valer la ayuda al apuntar)
+            if (cual >= 0)
+            {
+                ShipItem item = ItemDe(golpesMira[cual].collider);
+                miraVerde = item != null && item != EnMano && Valido(item) == null;
+            }
+            if (!miraVerde) { Vector3 p; miraVerde = Asistir(c, EnMano, out p) != null; }
+        }
+
+        // ---------------- Ayuda al apuntar ----------------
+        // Busca, alrededor de la linea de la mira, el objeto que se pueda traer mas cerca de ella.
+        // Tolerancia: 25 cm de cerca y algo mas de lejos (60 cm a 35 m). Tiene que verse (nada en medio).
+        // Sin basura: los buffers se reutilizan y no se recorre todo el mundo.
+        private static readonly Collider[] cercanos = new Collider[64];
+        private static readonly RaycastHit[] vista = new RaycastHit[16];
+
+        private static ShipItem ItemDe(Collider col)
+        {
+            if (col == null) return null;
+            ShipItem it = col.GetComponentInParent<ShipItem>();
+            if (it != null) return it;
+            ItemRigidbody ir = col.GetComponentInParent<ItemRigidbody>();
+            return ir != null ? ir.GetShipItem() : null;
+        }
+
+        private ShipItem Asistir(Transform c, GarfioItem propio, out Vector3 punto)
+        {
+            punto = Vector3.zero;
+            if (AyudaApuntar != null && !AyudaApuntar.Value) return null;   // desactivada en F1
+            Vector3 o = c.position, f = c.forward;
+            int n = Physics.OverlapCapsuleNonAlloc(o + f * 1.2f, o + f * Alcance, 0.7f, cercanos, ~0, QueryTriggerInteraction.Ignore);
+            ShipItem mejor = null;
+            float mejorLado = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                Collider col = cercanos[i];
+                ShipItem it = ItemDe(col);
+                if (it == null || it == propio || it == mejor) continue;
+                if (propio != null && propio.itemRigidbodyC != null && col.transform.IsChildOf(propio.itemRigidbodyC.transform)) continue;
+                Bounds b = col.bounds;
+                float a = Vector3.Dot(b.center - o, f);
+                if (a < 1.2f || a > Alcance) continue;
+                Vector3 enRayo = o + f * a;
+                Vector3 p = b.ClosestPoint(enRayo);
+                float lado = Vector3.Distance(p, enRayo);
+                if (lado > 0.25f + 0.01f * a || lado >= mejorLado) continue;
+                if (Valido(it) != null || !Visible(o, p, it, propio)) continue;
+                mejor = it; mejorLado = lado; punto = p;
+            }
+            return mejor;
+        }
+
+        // Nada se interpone entre los ojos y el punto (lo que esta a menos de 1,2 m no cuenta: tu cuerpo y tu mano)
+        private static bool Visible(Vector3 o, Vector3 p, ShipItem it, GarfioItem propio)
+        {
+            Vector3 d = p - o;
+            float dist = d.magnitude - 0.15f;
+            if (dist <= 1.2f) return true;
+            int m = Physics.RaycastNonAlloc(o, d / d.magnitude, vista, dist, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < m; i++)
+            {
+                if (vista[i].distance < 1.2f) continue;
+                ShipItem otro = ItemDe(vista[i].collider);
+                if (otro == it || (otro != null && otro == propio)) continue;
+                return false;
+            }
+            return true;
+        }
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint || !ConMira()) return;
+            float e = Mathf.Max(1f, Screen.height / 1080f);
+            float largo = 7f * e, hueco = 3f * e, grosor = Mathf.Round(2f * e);
+            float cx = Screen.width / 2f, cy = Screen.height / 2f;
+            Color antes = GUI.color;
+            GUI.color = colorSombra; Cruz(cx + 1f, cy + 1f, largo, hueco, grosor);
+            GUI.color = miraVerde ? colorVerde : colorBlanco; Cruz(cx, cy, largo, hueco, grosor);
+            GUI.color = antes;
+        }
+
+        private static void Cruz(float cx, float cy, float largo, float hueco, float grosor)
+        {
+            Texture2D t = Texture2D.whiteTexture;
+            float m = grosor / 2f;
+            GUI.DrawTexture(new Rect(cx - hueco - largo, cy - m, largo, grosor), t);   // izquierda
+            GUI.DrawTexture(new Rect(cx + hueco, cy - m, largo, grosor), t);           // derecha
+            GUI.DrawTexture(new Rect(cx - m, cy - hueco - largo, grosor, largo), t);   // arriba
+            GUI.DrawTexture(new Rect(cx - m, cy + hueco, grosor, largo), t);           // abajo
         }
 
         private void Localizar()
@@ -512,6 +657,21 @@ namespace GarfioMod
                 break;
             }
 
+            // Ayuda al apuntar: si la linea del centro no engancha nada, vale algo que se pueda traer muy cerca de ella
+            if (objetivo == null)
+            {
+                Vector3 pa;
+                ShipItem asistido = Asistir(c, hacha, out pa);
+                if (asistido != null)
+                {
+                    objetivo = asistido;
+                    cuerpo = asistido.itemRigidbodyC.GetComponent<Rigidbody>();
+                    golpeLocal = asistido.transform.InverseTransformPoint(pa);
+                    punto = pa;
+                    Logger.LogDebug("HACHA: ayuda al apuntar: '" + asistido.name + "'");
+                }
+            }
+
             // El arpón que no da a nada y cae al mar: a veces sale con un pez
             if (!elegida.Gira && objetivo == null && c.forward.y < -0.02f)
             {
@@ -556,6 +716,8 @@ namespace GarfioMod
         {
             ShipItem item = c.GetComponentInParent<ShipItem>();
             if (item != null) return item;
+            ItemRigidbody ir = c.GetComponentInParent<ItemRigidbody>();   // la parte fisica sabe de que objeto es (rapido)
+            if (ir != null && ir.GetShipItem() != null) return ir.GetShipItem();
             foreach (ShipItem s in FindObjectsOfType<ShipItem>())
             {
                 if (s.itemRigidbodyC == null) continue;

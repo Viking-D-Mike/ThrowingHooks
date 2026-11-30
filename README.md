@@ -22,6 +22,8 @@ The price is shown in the local currency. A new one is put on sale a couple of m
 
 Press **R** again at any moment to let go of the rope. If you miss, the tool comes back to your hand.
 
+All the tools float, so if one falls overboard you can still fish it out.
+
 **Fishing with the harpoon:** if you throw the harpoon into the water without hitting anything, there is a small chance (3%) that it comes back with a fish. The fish is the one that lives in that part of the sea, the same as with a fishing rod.
 
 You cannot pull items that are for sale in a shop, items fixed in place, or items that are already inside a boat.
@@ -33,15 +35,14 @@ All the tools can be left on tables and boats and are saved with your game. If y
 - **With a mod manager** (Gale, r2modman, Thunderstore Mod Manager): install VDM Throwing Hooks and you are done. BepInEx is installed automatically.
 - **Manually**: install [BepInExPack](https://thunderstore.io/c/sailwind/p/BepInEx/BepInExPack/), then copy `GarfioMod.dll` and `garfio_bundle` together into a folder inside `BepInEx/plugins` (for example `BepInEx/plugins/ThrowingHooks/`). Both files must be in the same folder.
 
-## Configuration
+## Options
 
-The settings file is `BepInEx/config/vikingdmike.grapplinghook.cfg` (it is created the first time you start the game with the mod). You can also change everything in game with the ConfigurationManager mod (F1).
+In game, open the ConfigurationManager mod (F1) and look for **VDM Throwing Hooks > Aiming**. Both options are off by default.
 
-- **Hand**, **Harpoon Hand**, **Mikhtaf Hand**, **Kaginawa Hand**: how each tool sits in your hand (distance, height, side and rotation).
-- **Hook** sections: how each tool hangs on a hook (HooksHangMore).
-- **Shop** sections: where each tool is sold and its price.
-- **Harpoon Fishing**: the chance (%) of catching a fish with the harpoon.
-- **Colors**: brightness of the tools and the option to remove the sky shine on them.
+- **Crosshair**: while holding a throwing tool, a small crosshair shows in the centre of the screen. It is white, and turns green when a throw would hook something.
+- **Aim assist**: if you miss by a little, the throw still hooks a loose item close to the centre of your view (and the crosshair turns green when it will).
+
+The settings file is `BepInEx/config/vikingdmike.grapplinghook.cfg`.
 
 ## Compatibility
 

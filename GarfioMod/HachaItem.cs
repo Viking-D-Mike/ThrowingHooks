@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace GarfioMod
 {
@@ -32,6 +32,7 @@ namespace GarfioMod
             bool pulsa = pulsadoEsteFotograma;
             pulsadoEsteFotograma = false;
             bool recien = pulsa && !pulsadoAntes;
+            if (held != null && sold) { Plugin.EnMano = this; Plugin.VistoEnMano = Time.time; }   // para el punto de mira
             pulsadoAntes = pulsa;
             if (!pulsa) botonLiberado = true;
             if (a == null) return;
