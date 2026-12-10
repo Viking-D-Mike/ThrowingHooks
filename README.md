@@ -16,13 +16,16 @@ The price is shown in the local currency. A new one is put on sale a couple of m
 ## How to use them
 
 1. Take the tool in your hand.
-2. Look at something floating (up to about 35 m away) and press the activate key (**R** by default). The tool flies, bites and stays tied to it with the rope.
-3. Walk back or just wait: the rope pulls the item towards you with normal physics. It bumps into your hull and climbs over the side.
-4. When it is close, press **F** to grab it. The tool goes into a free inventory slot (or drops at your feet if your inventory is full) and the item ends up in your hands.
+2. **Hold R** (or the game's throw key) to charge the throw. An arc shows where the tool will fly: it turns green when the throw will hook something. The longer you hold, the farther it goes (the rope is about 35 m long).
+3. **Release** to throw. The tool flies in an arc and keeps the speed of your boat, so it lands where the arc shows even while you sail.
+4. If it hooks something, the rope pulls the item towards you with normal physics. It bumps into your hull and climbs over the side.
+5. When it is close, press **F** to grab it. The tool goes into a free inventory slot (or drops at your feet if your inventory is full) and the item ends up in your hands.
 
-Press **R** again at any moment to let go of the rope. If you miss, the tool comes back to your hand.
+If you miss, the tool falls and stays where it lands. **Hold R** to drag it back with the rope; it can still hook loose items on the way.
 
-All the tools float, so if one falls overboard you can still fish it out.
+To let go of what you caught, use the key you normally drop items with: the item stays where it is, but you keep the rope, so the tool lies there and you can drag it back by holding R. When the item (or the tool) is already next to you, that key works as usual: the tool goes to your inventory and the item to your hands.
+
+All the tools float, so if one falls overboard you can still fish it out. They can also hook items that have sunk a little (up to about 1 m).
 
 **Fishing with the harpoon:** if you throw the harpoon into the water without hitting anything, there is a small chance (3%) that it comes back with a fish. The fish is the one that lives in that part of the sea, the same as with a fishing rod.
 
@@ -37,10 +40,15 @@ All the tools can be left on tables and boats and are saved with your game. If y
 
 ## Options
 
-In game, open the ConfigurationManager mod (F1) and look for **VDM Throwing Hooks > Aiming**. Both options are off by default.
+In game, open the ConfigurationManager mod (F1) and look for **VDM Throwing Hooks**.
 
-- **Crosshair**: while holding a throwing tool, a small crosshair shows in the centre of the screen. It is white, and turns green when a throw would hook something.
-- **Aim assist**: if you miss by a little, the throw still hooks a loose item close to the centre of your view (and the crosshair turns green when it will).
+**Aiming**
+
+- **Trajectory** (Arc by default): what you see while you charge a throw. **Arc**: the whole flight and a circle where the tool lands. **Landing spot**: only a small circle where it lands. **Off**: throw by eye. It turns green when the throw will hook something.
+- **Crosshair** (off by default): a small crosshair while holding a tool. It turns green when a throw would hook something.
+
+**Hand position**
+- **Left / right**, **Down / up**, **Closer / farther**: sliders to move the tool in your hand (up to 1 m each way).
 
 The settings file is `BepInEx/config/vikingdmike.grapplinghook.cfg`.
 

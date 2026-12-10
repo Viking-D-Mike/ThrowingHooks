@@ -11,9 +11,19 @@ namespace GarfioMod
         public abstract Arma Datos { get; }
 
         private bool pulsadoEsteFotograma, pulsadoAntes;
+        private float ultimoPulso = -10f;   // cuando llego la ultima vez el aviso de "R pulsada"
         private bool botonLiberado = true;
+        private bool cargando;
+        private float carga;
         private Renderer[] dibujos;
         private Component colgable;   // componente de HooksHangMore, si está instalado
+
+        public bool Cargando { get { return cargando; } }
+        public void CancelarCarga()
+        {
+            cargando = false; carga = 0f; Plugin.CargaMira = -1f;
+            botonLiberado = false;   // hasta que sueltes el boton no empieza otra carga
+        }
 
         public override void OnBuy()
         {
@@ -24,12 +34,15 @@ namespace GarfioMod
         public override void OnAltHeld()
         {
             pulsadoEsteFotograma = true;
+            ultimoPulso = Time.unscaledTime;
         }
 
         public override void ExtraLateUpdate()
         {
             Arma a = Datos;
-            bool pulsa = pulsadoEsteFotograma;
+            // El aviso de "R pulsada" y esta cuenta no siempre van en el mismo orden (en el barco a veces se cruzan):
+            // un fotograma sin aviso no es soltar la tecla. Se da por soltada si pasa una decima sin avisos.
+            bool pulsa = pulsadoEsteFotograma || Time.unscaledTime - ultimoPulso < 0.1f;
             pulsadoEsteFotograma = false;
             bool recien = pulsa && !pulsadoAntes;
             if (held != null && sold) { Plugin.EnMano = this; Plugin.VistoEnMano = Time.time; }   // para el punto de mira
@@ -48,21 +61,45 @@ namespace GarfioMod
                 }
             }
 
-            holdDistance = a.ManoDistancia.Value;
-            holdHeight = a.ManoAltura.Value;
-            if (held == null) return;
+            holdDistance = a.ManoDistancia.Value + (Plugin.ManoZ != null ? Plugin.ManoZ.Value : 0f) - (cargando ? 0.25f * carga : 0f);   // al cargar, el brazo va atras
+            holdHeight = a.ManoAltura.Value + (Plugin.ManoY != null ? Plugin.ManoY.Value : 0f);
+            if (held == null) { if (cargando) CancelarCarga(); return; }   // si deja de estar en tu mano, no queda una carga pendiente
 
             Vector3 g = new Vector3(a.GiroX.Value, a.GiroY.Value, a.GiroZ.Value);
             if (g.sqrMagnitude > 0.0001f) transform.Rotate(g, Space.Self);
 
             // Desplazamiento lateral (por ejemplo, el arpón sobre el hombro)
             Camera cam = Camera.main;
-            if (cam != null && Mathf.Abs(a.ManoLado.Value) > 0.001f) transform.position += cam.transform.right * a.ManoLado.Value;
+            float lado = a.ManoLado.Value + (Plugin.ManoX != null ? Plugin.ManoX.Value : 0f);
+            if (cam != null && Mathf.Abs(lado) > 0.001f) transform.position += cam.transform.right * lado;
 
-            if (recien && sold && botonLiberado && Plugin.Instancia != null)
+            if (Plugin.Instancia == null) return;
+            // Modo Realistic: mantener R carga el lanzamiento (hasta 1 s); al soltar, sale con esa fuerza
+            if (cargando)
             {
-                Plugin.Instancia.PulsarUsar(this);
+                if (pulsa) { carga = Mathf.Min(1f, carga + Time.deltaTime); Plugin.CargaMira = carga; }
+                else
+                {
+                    cargando = false; Plugin.CargaMira = -1f;
+                    // Un toque sin cargar no lanza (evita lanzamientos sin querer)
+                    if (carga < 0.12f) { Plugin.Log.LogDebug("CARGA: toque corto (" + carga.ToString("F2") + "), no se lanza"); return; }
+                    Plugin.Log.LogDebug("CARGA: lanzada con " + carga.ToString("F2"));
+                    Plugin.Instancia.LanzarConFuerza(this, carga);
+                }
+                return;
             }
+            if (Plugin.CargaLanzamiento())
+            {
+                // Con carga: R sin lanzar = cargar; con el arma lanzada, mantener R = arrastrar la cuerda
+                Plugin.TirandoCuerda = pulsa && Plugin.Instancia.Volando();
+                if (recien && sold && botonLiberado)
+                {
+                    if (!Plugin.Instancia.Volando()) { cargando = true; carga = 0f; Plugin.CargaMira = 0f; }
+                    // con el arma ya lanzada, R solo sirve para tirar de la cuerda (mantenerlo)
+                }
+                return;
+            }
+            if (recien && sold && botonLiberado) Plugin.Instancia.PulsarUsar(this);
         }
 
         // Mientras vuela, el de tu mano no se ve. No apagamos el dibujo (el juego suelta lo

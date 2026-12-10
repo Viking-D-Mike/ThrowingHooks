@@ -1,3 +1,20 @@
+## 1.0.4
+
+- New way to throw: **hold R** (or the game's throw key) to charge the throw and **release** to throw. While you charge, an arc shows where the tool will fly; it turns green when it will hook something. The longer you hold, the farther it goes.
+- New option: **Trajectory** (F1 > Aiming): **Arc** (default) shows the whole flight, **Landing spot** only a small circle where the tool lands, **Off** lets you throw by eye.
+- Removed the **Aim assist** option: with the arc it is no longer needed.
+- The tools now fly like real thrown objects: they fall in an arc and keep the speed of your boat, so they land where the arc shows even while you sail.
+- If a throw misses, the tool falls and lies where it lands (on the deck, the dock or floating in the sea). **Hold R** to drag it back with the rope; it can hook loose items on the way.
+- Dropping the tool while the rope is out no longer sends it back to your inventory from far away: you let go of what you caught but keep the rope, and drag the tool back by holding R.
+- Fixed: on a boat, a tool that bounced off your own boat could fall through it and be lost.
+- Fixed: in third person view (Sailwind Player Model), the rope came from the camera and items were pulled towards it. It now comes from your character.
+
+## 1.0.3
+
+- When a throw misses, the tool falls and is dragged back to you by the rope instead of flying back.
+- Tools can hook items that have sunk up to about 1 m below the surface.
+- New: **Hand position** sliders (F1) to move the tool in your hand left/right, up/down and closer/farther (up to 1 m).
+
 ## 1.0.2
 
 - New option: **Crosshair** (F1 > Aiming, off by default). While holding a throwing tool, a small crosshair shows in the centre of the screen: white, or green when a throw would hook something.
