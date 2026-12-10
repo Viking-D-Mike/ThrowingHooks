@@ -42,7 +42,7 @@ namespace GarfioMod
     // que flote: vuela, se clava y lo trae tirando de la cuerda.
     // R otra vez suelta la cuerda y vuelve a tu mano.
     // ============================================================
-    [BepInPlugin(ID, "VDM Throwing Hooks", "1.0.4")]
+    [BepInPlugin(ID, "VDM Throwing Hooks", "1.0.5")]
     public class Plugin : BaseUnityPlugin
     {
         // Identificador único del mod (no puede coincidir con el de nadie más)
@@ -562,8 +562,40 @@ namespace GarfioMod
 
         // ---------------- Cada fotograma ----------------
 
+        // El juego, al alejarte del origen, desplaza de golpe todo el mundo cientos de metros (FloatingOriginManager:
+        // mueve todos sus hijos). Lo que vuela va colgado de ese "mundo" para moverse con el, y aqui se corrigen
+        // los puntos que el mod guarda (punta, caida...), que si no se quedaban atras y el arma se iba lejisimos.
+        private static Transform Mundo { get { return FloatingOriginManager.instance != null ? FloatingOriginManager.instance.transform : null; } }
+        private Transform marcaMundo;
+        private Vector3 ultimaMarca;
+        private void VigilarDesplazamiento()
+        {
+            Transform m = Mundo;
+            if (m == null) return;
+            if (marcaMundo == null || marcaMundo.parent != m)
+            {
+                if (marcaMundo == null) { GameObject g = new GameObject("VDM hooks marca"); marcaMundo = g.transform; }
+                marcaMundo.SetParent(m, false);
+                marcaMundo.localPosition = Vector3.zero;
+                ultimaMarca = marcaMundo.position;
+                return;
+            }
+            Vector3 d = marcaMundo.position - ultimaMarca;
+            ultimaMarca = marcaMundo.position;
+            if (d.sqrMagnitude < 1f || fase == Fase.Nada) return;
+            posVuelo += d; posVuelta += d; desde += d; hasta += d; caidaPrevista += d;
+            if (copia != null && copia.transform.parent == null) { copia.transform.position += d; if (fisica != null) fisica.position += d; }
+            Logger.LogDebug("MUNDO: el juego ha desplazado el mundo " + d.ToString("F0") + "; el arma va con el");
+        }
+
         private void Update()
         {
+            VigilarDesplazamiento();
+            // Red de seguridad: si por lo que sea el arma acaba muy lejos de ti (mas del doble de la cuerda),
+            // suelta lo que llevara y vuelve a tu mano al momento, en vez de tener que arrastrarla minutos
+            if (fase != Fase.Nada && copia != null && Camera.main != null && Time.time - tLanzado > 1f
+                && Vector3.Distance(Ojos(Camera.main.transform), copia.transform.position) > Alcance * 2f)
+                Soltar("el arma ha quedado demasiado lejos (" + Vector3.Distance(Ojos(Camera.main.transform), copia.transform.position).ToString("F0") + " m): vuelve a tu mano");
             if (teclaLocalizar != null && teclaLocalizar.Value != KeyCode.None && Input.GetKeyDown(teclaLocalizar.Value)) Localizar();
 
             // Las tiendas se recolocan en vivo si cambias los valores en F1
@@ -983,6 +1015,8 @@ namespace GarfioMod
             lanzadora.Esconder(true);
             tLanzado = Time.time;
             copia = Instantiate(elegida.Vuelo);
+            copia.transform.position = Mano(c);   // nace en tu mano, no en el punto cero del mapa
+            if (Mundo != null) copia.transform.SetParent(Mundo, true);   // se mueve con el mundo cuando el juego lo desplaza
             foreach (Collider col in copia.GetComponentsInChildren<Collider>()) Destroy(col);
             // Vuelo de verdad: sale de la mano en la direccion de la mira (paralela a ella), con la velocidad
             // del barco en el que vas, y cae un poco (un tercio de la gravedad). Engancha lo que toque por el camino.
@@ -1383,7 +1417,7 @@ namespace GarfioMod
                 arrastrando = true;
                 posVuelta = copia.transform.TransformPoint(arma.FiloLocal);
                 velVueltaY = Mathf.Min(0f, velVuelo.y);
-                copia.transform.SetParent(null, true);
+                copia.transform.SetParent(Mundo, true);
             }
             float dt = Time.deltaTime;
             if (CargaLanzamiento() && (!TirandoCuerda || cayendo))
@@ -1466,7 +1500,7 @@ namespace GarfioMod
             cayendo = !agua;
             velCaida = vel;
             apoyo = null;
-            if (copia != null) copia.transform.SetParent(null, true);
+            if (copia != null) copia.transform.SetParent(Mundo, true);
             if (agua) Tumbar();
             fase = Fase.Volviendo;
             Logger.LogDebug(arma.Clave.ToUpper() + ": " + (agua ? "flota en el agua" : "rebota y cae") + "; manten R para traerla");
@@ -1495,6 +1529,7 @@ namespace GarfioMod
                 RaycastHit h = golpesBarco[i];
                 if (h.collider == null || h.distance >= dist || (h.distance == 0f && h.point == Vector3.zero)) continue;
                 if (!h.collider.transform.IsChildOf(copiaB) || EsJugador(h.collider)) continue;
+                if (h.collider.GetComponentInParent<ItemRigidbody>() != null) continue;   // objetos sueltos en cubierta: no son el barco
                 dist = h.distance; hay = true; nombre = h.collider.name;
                 punto = mundo.TransformPoint(copiaB.InverseTransformPoint(h.point));
                 normal = mundo.TransformDirection(copiaB.InverseTransformDirection(h.normal));
@@ -1705,7 +1740,7 @@ namespace GarfioMod
         private void EmpezarFisica(Vector3 punta, Vector3 vel)
         {
             if (copia == null) return;
-            copia.transform.SetParent(null, true);
+            copia.transform.SetParent(Mundo, true);
             // una caja de choque del tamano del arma
             Bounds b = new Bounds(); bool hay = false;
             foreach (MeshFilter mf in copia.GetComponentsInChildren<MeshFilter>())
@@ -1729,6 +1764,15 @@ namespace GarfioMod
             fisica.angularVelocity = Random.insideUnitSphere * 6f;
             if (cuerpoJugador == null) { CharacterController cc = FindObjectOfType<CharacterController>(); if (cc != null) cuerpoJugador = cc; }
             if (cuerpoJugador != null) Physics.IgnoreCollision(cuerpoJugador, caja);
+            // Que no choque con tu barco: al recogerla a toda vela golpeaba el casco y el juego lo contaba como un golpe que dana
+            Transform barco = GameState.currentBoat != null ? GameState.currentBoat : GameState.lastBoat;
+            if (barco != null)
+            {
+                Rigidbody brb = barco.GetComponentInParent<Rigidbody>();
+                Transform raizB = brb != null ? brb.transform : barco;
+                foreach (Collider col in raizB.GetComponentsInChildren<Collider>(true))
+                    if (col != null && col != caja) Physics.IgnoreCollision(caja, col, true);
+            }
             Camera cam = Camera.main;
             cuerdaLargo = cam != null ? Mathf.Min(Alcance, Vector3.Distance(Mano(cam.transform), copia.transform.TransformPoint(arma.ArgollaLocal)) + 0.3f) : Alcance;
             cayendo = false; apoyo = null; arrastrando = true;

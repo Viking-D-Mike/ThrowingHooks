@@ -1,3 +1,9 @@
+## 1.0.5
+
+- Fixed: when the game shifted the world while you were sailing far from the start (it does this every few hundred metres), a thrown tool could stay behind and fly off into the distance, dragging what it had caught. The tool now moves with the world.
+- Fixed: a tool that missed and was dragged back at full sail could hit your hull and damage it.
+- Safety net: if a thrown tool ever ends up much farther than its rope (over 70 m), it lets go of what it caught and comes straight back to your hand.
+
 ## 1.0.4
 
 - New way to throw: **hold R** (or the game's throw key) to charge the throw and **release** to throw. While you charge, an arc shows where the tool will fly; it turns green when it will hook something. The longer you hold, the farther it goes.
