@@ -65,7 +65,7 @@ To remove the mod safely, install **Save Cleaner** before loading those saves. I
 
 ## Credits
 
-Made by Viking D. Mike. The harpoon, mikhtaf and kaginawa models were made by the author.
+Made by Viking D. Mike. The harpoon, mikhtaf and kaginawa models were made by the author. Code is made by Claude AI.
 
 The grappling axe uses two models from [Printables](https://www.printables.com/), modified and combined by the author (fitted together, gaps filled, a metal wedge, ring and rope added):
 
