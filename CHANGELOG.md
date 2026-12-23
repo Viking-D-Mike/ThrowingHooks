@@ -1,3 +1,8 @@
+## 1.0.6
+
+- The mouse wheel no longer moves the tool in your hand while it is thrown, so it comes back the way you were holding it.
+- The rope is now 5 m longer (40 m instead of 35 m), so debris that spawns just out of reach is easier to catch.
+
 ## 1.0.5
 
 - Fixed: when the game shifted the world while you were sailing far from the start (it does this every few hundred metres), a thrown tool could stay behind and fly off into the distance, dragging what it had caught. The tool now moves with the world.

@@ -42,7 +42,7 @@ namespace GarfioMod
     // que flote: vuela, se clava y lo trae tirando de la cuerda.
     // R otra vez suelta la cuerda y vuelve a tu mano.
     // ============================================================
-    [BepInPlugin(ID, "VDM Throwing Hooks", "1.0.5")]
+    [BepInPlugin(ID, "VDM Throwing Hooks", "1.0.6")]
     public class Plugin : BaseUnityPlugin
     {
         // Identificador único del mod (no puede coincidir con el de nadie más)
@@ -67,7 +67,7 @@ namespace GarfioMod
         private static readonly Dictionary<Material, Color> coloresOriginales = new Dictionary<Material, Color>();
 
         // Cuerda y vuelo
-        private const float Alcance = 35f;      // hasta dónde llega (m)
+        private const float Alcance = 40f;      // hasta dónde llega (m)
         private const float Recoger = 2f;       // a qué velocidad recoges cuerda (m/s)
         private const float CuerdaMin = 0.9f;   // lo mínimo que recoges (m)
         private const float Rigidez = 15f;
@@ -190,6 +190,7 @@ namespace GarfioMod
             CargarPaquete();
             Harmony.CreateAndPatchAll(typeof(ParcheDirectorio), ID);
             Harmony.CreateAndPatchAll(typeof(ParcheLanzar), ID);
+            PararRueda();
             if (PrefabsDirectory.instance != null)
             {
                 Insertar(PrefabsDirectory.instance);
@@ -483,6 +484,26 @@ namespace GarfioMod
                 Instancia.LanzarConFuerza(g, f);
                 return false;   // no se suelta de la mano
             }
+        }
+
+        // Con el arma lanzada, la de tu mano sigue ahi (invisible). Si movias la rueda del raton al recoger la cuerda, el juego
+        // la giraba, o Deft Hands la alejaba, y al volver aparecia torcida o flotando delante. Mientras esta fuera, la rueda no cuenta.
+        // (GameInput esta en otra libreria del juego: se busca por su nombre)
+        private bool ruedaParada;
+        private void PararRueda()
+        {
+            if (ruedaParada) return;
+            System.Type t = AccessTools.TypeByName("GameInput");
+            MethodInfo m = t != null ? AccessTools.Method(t, "GetScrollAxis") : null;
+            if (m == null || m.ReturnType != typeof(float)) { Logger.LogDebug("RUEDA: no encuentro GameInput.GetScrollAxis"); return; }   // se vuelve a probar al lanzar
+            try { new Harmony(ID + ".rueda").Patch(m, new HarmonyMethod(typeof(Plugin), "RuedaQuieta")); ruedaParada = true; }
+            catch (System.Exception e) { ruedaParada = true; Logger.LogWarning("RUEDA: " + e.Message); }
+        }
+        private static bool RuedaQuieta(ref float __result)
+        {
+            if (Instancia == null || !Instancia.Volando() || Instancia.lanzadora == null || Instancia.lanzadora.held == null) return true;
+            __result = 0f;
+            return false;
         }
 
         // Fuerza que lleva el juego mientras mantienes su tecla de lanzar (para dibujar la trayectoria)
@@ -1012,6 +1033,7 @@ namespace GarfioMod
 
             arma = elegida;
             lanzadora = hacha;
+            PararRueda();
             lanzadora.Esconder(true);
             tLanzado = Time.time;
             copia = Instantiate(elegida.Vuelo);

@@ -16,7 +16,7 @@ The price is shown in the local currency. A new one is put on sale a couple of m
 ## How to use them
 
 1. Take the tool in your hand.
-2. **Hold R** (or the game's throw key) to charge the throw. An arc shows where the tool will fly: it turns green when the throw will hook something. The longer you hold, the farther it goes (the rope is about 35 m long).
+2. **Hold R** (or the game's throw key) to charge the throw. An arc shows where the tool will fly: it turns green when the throw will hook something. The longer you hold, the farther it goes (the rope is about 40 m long).
 3. **Release** to throw. The tool flies in an arc and keeps the speed of your boat, so it lands where the arc shows even while you sail.
 4. If it hooks something, the rope pulls the item towards you with normal physics. It bumps into your hull and climbs over the side.
 5. When it is close, press **F** to grab it. The tool goes into a free inventory slot (or drops at your feet if your inventory is full) and the item ends up in your hands.
@@ -65,7 +65,9 @@ To remove the mod safely, install **Save Cleaner** before loading those saves. I
 
 ## Credits
 
-Made by Viking D. Mike. The harpoon, mikhtaf and kaginawa models were made by the author. Code is made by Claude AI.
+Made by Viking D. Mike. The harpoon, mikhtaf and kaginawa models were made by the author.
+
+The code was written with the help of Claude (an AI assistant by Anthropic), guided and tested by the author.
 
 The grappling axe uses two models from [Printables](https://www.printables.com/), modified and combined by the author (fitted together, gaps filled, a metal wedge, ring and rope added):
 
