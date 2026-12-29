@@ -42,7 +42,7 @@ namespace GarfioMod
     // que flote: vuela, se clava y lo trae tirando de la cuerda.
     // R otra vez suelta la cuerda y vuelve a tu mano.
     // ============================================================
-    [BepInPlugin(ID, "VDM Throwing Hooks", "1.0.6")]
+    [BepInPlugin(ID, "VDM Throwing Hooks", "1.0.7")]
     public class Plugin : BaseUnityPlugin
     {
         // Identificador único del mod (no puede coincidir con el de nadie más)
@@ -1724,7 +1724,7 @@ namespace GarfioMod
                 Traverse.Create(si).Field("sold").SetValue(true);
                 SaveablePrefab guardable = pez.GetComponent<SaveablePrefab>();
                 MethodInfo registrar = guardable != null ? AccessTools.Method(typeof(SaveablePrefab), "RegisterToSave") : null;
-                if (registrar != null && registrar.GetParameters().Length == 0) registrar.Invoke(guardable, null);
+                if (registrar != null && registrar.GetParameters().Length == 0) { guardable.Start(); registrar.Invoke(guardable, null); }   // Start antes de apuntarlo: si el juego guarda en este mismo instante, el objeto ya esta preparado (aviso de JohnGilb)
                 else Logger.LogWarning("ARPON: no he podido apuntar el pez para guardarlo en la partida");
                 Logger.LogDebug("ARPON: pez pescado: '" + modelo.name + "'");
                 StartCoroutine(EngancharPez(si));

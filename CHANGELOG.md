@@ -1,3 +1,7 @@
+## 1.0.7
+
+- Fixed: if a fish caught with the harpoon appeared at the same moment as an autosave, the game could stop saving until it was restarted. Thanks to JohnGilb (Zorkinian) for the detailed report and the fix.
+
 ## 1.0.6
 
 - The mouse wheel no longer moves the tool in your hand while it is thrown, so it comes back the way you were holding it.
